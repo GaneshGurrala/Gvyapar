@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="te"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>G Vyaapar – GST · Books · TDS · IT</title>
+<style>
+:root{--bg:#f6f7f9;--sf:#fff;--tx:#1c2430;--mu:#667085;--bd:#dde1e7;--ac:#0f766e;--wr:#b45309;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171d;--sf:#1b222b;--tx:#e6e9ee;--mu:#98a2b3;--bd:#2d3640;--ac:#2dd4bf;--wr:#fbbf24;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,"Noto Sans Telugu",sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:14px 16px;border-bottom:1px solid var(--bd);background:var(--sf)}header h1{font-size:17px;margin:0}header small{color:var(--mu)}
+nav{display:flex;gap:4px;overflow-x:auto;padding:8px 12px;background:var(--sf);border-bottom:1px solid var(--bd)}
+nav button{border:0;background:none;color:var(--mu);padding:8px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;font:inherit}
+nav button.on{background:var(--ac);color:#fff}
+main{max-width:1000px;margin:0 auto;padding:14px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.k{background:var(--bg);border-radius:8px;padding:10px}.k b{display:block;font-size:18px}.k span{color:var(--mu);font-size:12px}
+label{display:block;font-size:12px;color:var(--mu)}input,select{width:100%;padding:7px;border:1px solid var(--bd);border-radius:6px;background:var(--sf);color:var(--tx);font:inherit}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;align-items:end}
+button.p{background:var(--ac);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;font:inherit}
+button.s{background:none;border:1px solid var(--bd);color:var(--tx);padding:6px 10px;border-radius:6px;cursor:pointer;font:inherit}
+.w{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:right}th:first-child,td:first-child,.l{text-align:left}th{font-size:12px;color:var(--mu)}
+h2{font-size:15px;margin:0 0 10px}.note{color:var(--mu);font-size:12px;margin-top:8px}.bar{background:var(--ac);height:14px;border-radius:3px;min-width:2px}
+tr.t td{font-weight:700}
+#pv{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:9;padding:12px}.np{margin-bottom:8px}.inv th,.inv td{color:#000;border-bottom:1px solid #999}
+@media print{body>*:not(#pv){display:none!important}#pv{position:static;padding:0}.np{display:none}}
+</style></head><body>
+<header><h1>G Vyaapar</h1><small>GST · Bookkeeping · TDS · Income Tax</small> <small id="sy" style="float:right">Local only</small></header>
+<nav id="nav"></nav><main id="m"></main>
+<script>
+const TABS=["Dashboard","Sales/Purchase","GST Return","Books","TDS","Income Tax","Company & Parties","Bank","Recycle Bin"];
+const KEY="ofa_v1";const D0=()=>({inv:[],bk:[],tds:[],pt:[],bank:[],pay:[],trash:[],stk:{},co:{},it:{dep:0,adv:0,rate:25}});let S=D0(),tab=0,gm=new Date().toISOString().slice(0,7);
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+let ref=null,last="";
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(ref){const j=JSON.stringify(S);if(j!==last){last=j;ref.set({json:j}).catch(()=>{const y=$('sy');if(y)y.textContent='Sync error - data may be too large'})}}}
+const f2=n=>(+n||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const $=id=>document.getElementById(id);const v=id=>$(id).value;
+const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
+const mon=d=>d.slice(0,7);
+function nav(){$("nav").innerHTML=TABS.map((t,i)=>`<button class="${i==tab?"on":""}" onclick="tab=${i};render()">${t}</button>`).join("")}
+function draw(){nav();$("m").innerHTML=(tab<6?perBar():'')+[dash,inv,gst,books,tds,it,mast,bank,bin][tab]()}
+function render(){purge();draw();save()}
+function calc(x){const t=x.qty*x.rate;const tax=t*x.gst/100;return{...x,bad:(x.cat=='B2B'||!!x.gstin)&&!validG(x.gstin),tv:t,cg:x.inter?0:tax/2,sg:x.inter?0:tax/2,ig:x.inter?tax:0,tot:t+tax}}
+const rows=()=>S.inv.map(calc);
+function dash(){const R=rows().filter(x=>inPer(x.date)),s=R.filter(x=>x.type=="S"),p=R.filter(x=>x.type=="P");
+const tx=x=>sum(x,"cg")+sum(x,"sg")+sum(x,"ig");
+const ms={};s.forEach(x=>{ms[mon(x.date)]=(ms[mon(x.date)]||0)+x.tv});const mk=Object.keys(ms).sort(),mx=Math.max(1,...Object.values(ms));
+return `<div class="card"><h2>Overview</h2><div class="grid">
+<div class="k"><span>Sales (taxable)</span><b>₹${f2(sum(s,"tv"))}</b></div>
+<div class="k"><span>Purchases (taxable)</span><b>₹${f2(sum(p,"tv"))}</b></div>
+<div class="k"><span>Output GST</span><b>₹${f2(tx(s))}</b></div>
+<div class="k"><span>Input tax credit</span><b>₹${f2(tx(p))}</b></div>
+<div class="k"><span>Net GST payable</span><b>₹${f2(tx(s)-tx(p))}</b></div>
+<div class="k"><span>Receivable (all periods)</span><b>₹${f2(sum(rows().filter(x=>x.type=='S'),'tot')-sum(S.pay.filter(p=>p.type=='S'),'amt'))}</b></div>
+<div class="k"><span>Payable (all periods)</span><b>₹${f2(sum(rows().filter(x=>x.type=='P'),'tot')-sum(S.pay.filter(q=>q.type=='P'),'amt'))}</b></div>
+<div class="k"><span>TDS not yet deposited</span><b>₹${f2(sum(S.tds.filter(t=>!t.dep).map(t=>({a:t.amt*t.rate/100})),"a"))}</b></div></div></div>
+<div class="card"><h2>Monthly sales (taxable)</h2>${mk.map(m=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="width:70px">${m}</span><div class="bar" style="width:${ms[m]/mx*60}%"></div><span>₹${f2(ms[m])}</span></div>`).join("")||"<p class='note'>No sales entered yet.</p>"}</div>
+<div class="card"><button class="s" onclick="sample()">Load sample data</button> <button class="s" onclick="askClear()">Clear all</button><p class="note">Data is saved in this browser only. Use the CSV export buttons for backups.</p></div>`}
+function inv(){const R=rows().filter(x=>inPer(x.date)).sort((a,b)=>b.date.localeCompare(a.date));
+return `${badBanner()}${scanCard()}<div class="card"><h2>${ed?'Edit entry':'New invoice / bill'}</h2><div class="f">
+<div><label>Type</label><select id="ty"><option value="S">Sale</option><option value="P">Purchase</option></select></div>
+<div><label>Date</label><input id="dt" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+<div><label>Invoice no.</label><input id="no"></div><div><label>Party (from Masters)</label><select id="pt" onchange="pfill(this.value)"><option value="">None / walk-in</option>${S.pt.map((p,i)=>`<option value='${i}'>${E(p.name)}</option>`).join('')}</select></div>
+<div><label>Walk-in / new party name</label><input id="gn"></div>
+<div><label>Supply category</label><select id="pty" onchange="gfill()"><option value="B2B">B2B (registered - GSTIN required)</option><option value="B2C">B2C (unregistered / consumer)</option></select></div>
+<div><label>Party GSTIN</label><input id="pg2" maxlength="15" style="text-transform:uppercase" oninput="gfill()"></div>
+<div id="gm" class="note" style="color:var(--wr)"></div><div><label>Item</label><input id="it" placeholder="Sofa set"></div>
+<div><label>HSN code</label><input id="hs" placeholder="9401"></div>
+<div><label>Quantity</label><input id="qt" type="number" step="any"></div><div><label>Rate ₹</label><input id="rt" type="number" step="any"></div>
+<div><label>GST %</label><select id="gs"><option>5</option><option>12</option><option selected>18</option><option>28</option></select></div>
+<div><label>Supply</label><select id="in"><option value="a">Auto (by party state)</option><option value="0">Intra-state (CGST+SGST)</option><option value="1">Inter-state (IGST)</option></select></div>
+<div><button class="p" onclick="addInv()">${ed?'Update':'Add'}</button>${ed?` <button class="s" onclick="cancelEd()">Cancel</button>`:''}</div></div></div>
+<div class="card w"><table><tr><th>Date</th><th>Type</th><th>No.</th><th class="l">Party</th><th>HSN</th><th>Qty</th><th>Taxable</th><th>GST%</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Invoice value</th><th>Paid (%)</th><th>Status</th><th></th></tr>
+${R.map(x=>`<tr><td>${x.date}</td><td>${x.type=="S"?"Sale":"Purch"}</td><td>${x.no}</td><td class="l">${x.party} <small>${x.cat||(x.gstin?'B2B':'B2C')}</small><br><small>${E(x.gstin||'')}</small>${x.bad?`<br><b style='color:var(--wr)'>GSTIN error - not in GST return</b>`:''}</td><td>${x.hsn}</td><td>${x.qty}</td><td>${f2(x.tv)}</td><td>${x.gst}</td><td>${f2(x.cg)}</td><td>${f2(x.sg)}</td><td>${f2(x.ig)}</td><td>${f2(x.tot)}</td>${pc(x)}<td><button class='s' onclick='payBox(${x.id})'>${x.type=='S'?'Receipt':'Payment'}</button> ${x.type=='S'?`<button class='s' onclick="pr('${x.no}')">Print</button> `:''}${HOST?`<button class='s' onclick='editInv(${x.id})'>Edit</button> `:''}<button class="s" onclick="delInv(${x.id})">✕</button></td></tr>`).join("")}</table></div>`}
+function addInv(){if(!v("dt")||!+v("qt")||!+v("rt"))return alert("Date, quantity and rate required");
+const g0=v('pty')=='B2B'?v('pg2').trim().toUpperCase():'';if(v('pty')=='B2B'){const ge=g0?gErr(g0):'GSTIN is required for a B2B invoice. Choose B2C for an unregistered party.';if(ge){$('gm').style.color='var(--wr)';$('gm').textContent=ge;return}}
+const P=S.pt[v('pt')],gsin=g0,pf=v('ty')=='S'?'INV':'PUR',no=v('no')||pf+'-'+String(S.inv.filter(y=>y.type==v('ty')).length+1).padStart(3,'0'),inter=v('in')=='a'?(gsin.length>=2&&(S.co.gstin||'').length>=2?gsin.slice(0,2)!=S.co.gstin.slice(0,2):!!(P&&P.state&&S.co.state&&P.state!=S.co.state)):v('in')=='1';if(P&&g0&&!P.gstin)P.gstin=g0;if(!P&&g0){const ex=S.pt.find(q=>q.gstin==g0),nm=v('gn').trim()||(ex&&ex.name);if(!nm){$('gm').style.color='var(--wr)';$('gm').textContent='Enter the party name.';return}if(!ex)S.pt.push({name:nm,gstin:g0,state:SC[g0.slice(0,2)]||'',addr:''});$('gn').value=nm}
+const rec={id:ed||Date.now(),type:v('ty'),date:v('dt'),no,party:P?P.name:(v('gn')||'Cash sale'),gstin:gsin,cat:gsin?'B2B':'B2C',item:v('it'),hsn:v('hs'),qty:+v('qt'),rate:+v('rt'),gst:+v('gs'),inter};const ix=S.inv.findIndex(y=>y.id==ed);if(ed&&ix>=0)S.inv[ix]=rec;else S.inv.push(rec);ed=null;render()}
+function gst(){if(fyOf(gm+'-01')!=FY)gm=fyMonths(FY)[0];const R=rows().filter(x=>!x.bad),M=fyMonths(FY),sel=R.filter(x=>mon(x.date)==gm),s=sel.filter(x=>x.type=="S"),p=sel.filter(x=>x.type=="P");
+const T=a=>({tv:sum(a,"tv"),cg:sum(a,"cg"),sg:sum(a,"sg"),ig:sum(a,"ig")});const o=T(s),i=T(p);S.bk.filter(b=>b.kind=='E'&&b.itc&&b.gst&&mon(b.date)==gm).forEach(b=>{const g=b.amt*b.gst/100;i.cg+=g/2;i.sg+=g/2;i.tv+=+b.amt});
+const hs={};s.forEach(x=>{const h=hs[x.hsn||"-"]=hs[x.hsn||"-"]||{q:0,t:0,c:0,s:0,i:0};h.q+=x.qty;h.t+=x.tv;h.c+=x.cg;h.s+=x.sg;h.i+=x.ig});
+const row=(n,a)=>`<tr><td>${n}</td><td>${f2(a.tv)}</td><td>${f2(a.cg)}</td><td>${f2(a.sg)}</td><td>${f2(a.ig)}</td></tr>`;
+const nc=Math.max(0,o.cg-i.cg),ns=Math.max(0,o.sg-i.sg),ni=Math.max(0,o.ig-i.ig);
+return `<div class="card"><h2>GST return – month</h2><div class="f"><div><label>Return month</label><select id="gmm" onchange="gm=this.value;render()">${M.map(m=>`<option ${m==gm?"selected":""}>${m}</option>`).join("")}</select></div><div><button class="s" onclick="csv('gstr1')">Export GSTR-1 CSV</button></div></div></div>
+<div class="card w"><h2>GSTR-3B summary</h2><table><tr><th>Particulars</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th></tr>${row("3.1 Outward supplies",o)}${row("4 ITC available (purchases + eligible expenses)",i)}
+<tr class="t"><td>Net tax payable in cash</td><td></td><td>${f2(nc)}</td><td>${f2(ns)}</td><td>${f2(ni)}</td></tr></table>
+<p class="note">Simple ITC set-off (same head). IGST credit can also offset CGST/SGST – adjust in the portal. Due date: GSTR-1 on 11th, GSTR-3B on 20th of next month.</p></div>
+<div class="card w"><h2>HSN-wise outward summary (qty sold)</h2><table><tr><th>HSN</th><th>Quantity</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th></tr>${Object.entries(hs).map(([k,h])=>`<tr><td>${k}</td><td>${h.q}</td><td>${f2(h.t)}</td><td>${f2(h.c)}</td><td>${f2(h.s)}</td><td>${f2(h.i)}</td></tr>`).join("")||"<tr><td colspan=6>No sales this month</td></tr>"}</table></div>
+<div class="card w"><h2>B2B vs B2C sales (this month)</h2><table><tr><th>Category</th><th>Invoices</th><th>Qty</th><th>Taxable</th><th>Tax</th><th>Invoice value</th></tr>${['B2B','B2C'].map(c=>{const a=s.filter(x=>(x.cat||(x.gstin?'B2B':'B2C'))==c);return `<tr><td>${c}</td><td>${new Set(a.map(x=>x.no)).size}</td><td>${sum(a,'qty')}</td><td>${f2(sum(a,'tv'))}</td><td>${f2(sum(a,'cg')+sum(a,'sg')+sum(a,'ig'))}</td><td>${f2(sum(a,'tot'))}</td></tr>`}).join('')}</table><p class='note'>B2B = party has GSTIN; B2C = no GSTIN / walk-in.</p></div>
+<div class="card w"><h2>Month-wise quantity sold</h2><table><tr><th>Month</th><th>Qty sold</th><th>Taxable</th><th>Output tax</th></tr>${[...new Set(R.filter(x=>x.type=="S"&&inFY(x.date)).map(x=>mon(x.date)))].sort().map(m=>{const a=R.filter(x=>x.type=="S"&&mon(x.date)==m);return `<tr><td>${m}</td><td>${sum(a,"qty")}</td><td>${f2(sum(a,"tv"))}</td><td>${f2(sum(a,"cg")+sum(a,"sg")+sum(a,"ig"))}</td></tr>`}).join("")}</table></div>`}
+let bper='all',bed=null;
+const HD={E:{'Direct Expenses':['Freight Inward','Carriage Inward','Wages','Packing Material','Power & Fuel'],'Indirect Expenses':['Rent','Electricity','Salaries & Staff Welfare','Telephone & Internet','Office Expenses','Printing & Stationery','Repairs & Maintenance','Travelling & Conveyance','Advertisement & Promotion','Professional & Legal Fees','Audit Fees','Insurance','Bank Charges','Interest on Loans','Rates & Taxes','Miscellaneous Expenses']},I:{'Indirect Income':['Interest Received','Discount Received','Commission Received','Rent Received','Scrap Sales','Miscellaneous Income']}};
+const grpOf=(k,h)=>{for(const g in HD[k])if(HD[k][g].includes(h))return g;return k=='E'?'Indirect Expenses':'Indirect Income'};
+const hdOpts=k=>Object.entries(HD[k]).map(([g,a])=>`<optgroup label='${g}'>${a.map(h=>`<option>${E(h)}</option>`).join('')}</optgroup>`).join('');
+function kchg(k){$('bh').innerHTML=hdOpts(k)}
+function books(){const inP=d=>inPer(d),R=rows().filter(x=>inP(x.date)),sal=sum(R.filter(x=>x.type=='S'),'tv'),pur=sum(R.filter(x=>x.type=='P'),'tv'),B=S.bk.filter(b=>inP(b.date)),st=FM=='all'?stk(FY):{op:0,cl:0};
+const gr=(k,g)=>{const a={};B.filter(b=>b.kind==k&&(b.grp||grpOf(k,b.head))==g).forEach(b=>a[b.head]=(a[b.head]||0)+ +b.amt);return a},tot=o=>Object.values(o).reduce((s,x)=>s+x,0);
+const de=gr('E','Direct Expenses'),ie=gr('E','Indirect Expenses'),ii=gr('I','Indirect Income'),gp=sal+st.cl-st.op-pur-tot(de),np=gp+tot(ii)-tot(ie);
+const rw=(n,a,b)=>`<tr class='${b?'t':''}'><td class='l'>${n}</td><td>${a==null?'':f2(a)}</td></tr>`,ls=o=>Object.entries(o).map(([h,a])=>rw('&nbsp;&nbsp;'+E(h),a)).join('');
+const ms=[...new Set(S.bk.map(b=>mon(b.date)).concat(S.inv.map(x=>mon(x.date))))].sort();
+return `<div class='card'><h2>${bed!=null?'Edit entry':'Add income / expense'}</h2><div class='f'>
+<div><label>Date</label><input id='bd' type='date' value='${new Date().toISOString().slice(0,10)}'></div>
+<div><label>Type</label><select id='bk' onchange='kchg(this.value)'><option value='E'>Expense</option><option value='I'>Income</option></select></div>
+<div><label>Account head</label><select id='bh'>${hdOpts('E')}</select></div>
+<div><label>Or new head</label><input id='bx'></div>
+<div><label>Party / vendor</label><input id='bq'></div>
+<div><label>Bill no. / narration</label><input id='bn'></div>
+<div><label>Amount (before GST) ₹</label><input id='ba' type='number' step='any'></div>
+<div><label>GST %</label><select id='bg'><option value='0'>0</option><option>5</option><option>12</option><option>18</option><option>28</option></select></div>
+<div><label>ITC</label><select id='bi'><option value='1'>Claim ITC</option><option value='0'>No ITC</option></select></div>
+<div><label>Payment</label><select id='bm'><option value='Bank'>Bank</option><option value='Cash'>Cash</option><option value='Unpaid'>Unpaid (payable)</option></select></div>
+<div><button class='p' onclick='addBk2()'>${bed!=null?'Update':'Add'}</button>${bed!=null?` <button class='s' onclick='bed=null;render()'>Cancel</button>`:''}</div></div><p class='note' id='bz' style='color:var(--wr)'></p></div>
+<div class='card'><div class='f'><div><label>Opening stock ₹</label><input type='number' value='${stk(FY).op}' onchange='stk(FY).op=+this.value;render()'></div><div><label>Closing stock ₹</label><input type='number' value='${stk(FY).cl}' onchange='stk(FY).cl=+this.value;render()'></div></div><p class='note'>Opening and closing stock are entered for the selected financial year and are included in the account only when Full financial year is selected.</p></div>
+<div class='card w'><h2>Trading &amp; Profit and Loss Account</h2><table><tr><th class='l'>Particulars</th><th>Amount (₹)</th></tr>${rw('Sales (net of GST)',sal)}${rw('Add: Closing stock',st.cl)}${rw('Less: Opening stock',st.op)}${rw('Less: Purchases (net of GST)',pur)}${rw('Less: Direct expenses',tot(de),1)}${ls(de)}${rw('Gross profit',gp,1)}${rw('Add: Indirect income',tot(ii),1)}${ls(ii)}${rw('Less: Indirect expenses',tot(ie),1)}${ls(ie)}${rw('Net profit before depreciation and tax',np,1)}</table></div>
+<div class='card w'><h2>Entries</h2><table><tr><th>Date</th><th class='l'>Head</th><th class='l'>Party / narration</th><th>Mode</th><th>Amount</th><th>GST</th><th>Dr/Cr</th><th></th></tr>${B.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(b=>{const g=(+b.amt)*(b.gst||0)/100;return `<tr><td>${b.date}</td><td class='l'>${E(b.head)}</td><td class='l'>${E([b.party,b.nar].filter(Boolean).join(' / '))}</td><td>${E(b.mode||'')}</td><td>${f2(b.amt)}</td><td>${g?f2(g)+(b.itc?' (ITC)':''):''}</td><td>${b.kind=='E'?'Dr':'Cr'}</td><td>${HOST?`<button class='s' onclick='editBk(${S.bk.indexOf(b)})'>Edit</button> `:''}<button class='s' onclick='delBk(${S.bk.indexOf(b)})'>✕</button></td></tr>`}).join('')}</table><p class='note'>Sales and purchase invoices flow in automatically. Bank payments also appear in the Bank book. Unpaid expenses stay as payable.</p></div>`}
+function addBk2(){const a=+v('ba');if(!(a>0)){$('bz').textContent='Enter an amount';return}
+const k=v('bk'),h=v('bx').trim()||v('bh'),g=+v('bg')||0,md=v('bm'),old=bed!=null?S.bk[bed]:null,id=(old&&old.id)||Date.now(),rec={id,date:v('bd'),kind:k,head:h,grp:grpOf(k,h),party:v('bq'),nar:v('bn'),amt:a,gst:g,itc:g>0&&v('bi')=='1',mode:md};
+S.bank=S.bank.filter(x=>x.bid!=id);
+if(md=='Bank')S.bank.push({date:rec.date,t:k=='E'?'P':'R',nar:(k=='E'?'Expense: ':'Income: ')+h+(rec.party?' - '+rec.party:''),mode:'Bank',ref:'',amt:a*(1+g/100),bid:id});
+if(old)S.bk[bed]=rec;else S.bk.push(rec);bed=null;render()}
+function editBk(i){const b=S.bk[i];if(!b||!HOST)return;bed=i;render();$('bd').value=b.date;$('bk').value=b.kind;kchg(b.kind);if([...$('bh').options].some(o=>o.value==b.head))$('bh').value=b.head;else $('bx').value=b.head;$('bq').value=b.party||'';$('bn').value=b.nar||'';$('ba').value=b.amt;$('bg').value=String(b.gst||0);$('bi').value=b.itc?'1':'0';$('bm').value=b.mode||'Cash';window.scrollTo(0,0)}
+function delBk(i){const b=S.bk[i];if(!b)return;const lb=S.bank.filter(x=>b.id&&x.bid==b.id);toTrash('bk',b,{bank:lb},'Book entry '+b.head+' - '+f2(b.amt));S.bank=S.bank.filter(x=>!lb.includes(x));S.bk.splice(i,1);bed=null;render()}
+function booksOld(){const R=rows(),inc=sum(R.filter(x=>x.type=="S"),"tv"),pur=sum(R.filter(x=>x.type=="P"),"tv");
+const E=S.bk.filter(b=>b.kind=="E"),I=S.bk.filter(b=>b.kind=="I"),ex=sum(E,"amt"),oi=sum(I,"amt");
+const heads={};E.forEach(b=>heads[b.head]=(heads[b.head]||0)+ +b.amt);
+return `<div class="card"><h2>Add income / expense</h2><div class="f"><div><label>Date</label><input id="bd" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+<div><label>Kind</label><select id="bk"><option value="E">Expense</option><option value="I">Other income</option></select></div>
+<div><label>Head</label><input id="bh" list="hl" placeholder="Rent, Salary…"><datalist id="hl"><option>Rent<option>Salaries<option>Electricity<option>Freight<option>Professional fees<option>Interest<option>Office expenses</datalist></div>
+<div><label>Narration</label><input id="bn"></div><div><label>Amount ₹</label><input id="ba" type="number" step="any"></div><div><button class="p" onclick="addBk()">Add</button></div></div></div>
+<div class="card w"><h2>Profit &amp; Loss</h2><table><tr><td>Sales (excl. GST)</td><td>${f2(inc)}</td></tr><tr><td>Other income</td><td>${f2(oi)}</td></tr><tr><td>Purchases (excl. GST)</td><td>(${f2(pur)})</td></tr>
+${Object.entries(heads).map(([h,a])=>`<tr><td>&nbsp;&nbsp;${h}</td><td>(${f2(a)})</td></tr>`).join("")}
+<tr class="t"><td>Net profit before depreciation</td><td>${f2(inc+oi-pur-ex)}</td></tr></table></div>
+<div class="card w"><h2>Day book</h2><table><tr><th>Date</th><th class="l">Head</th><th class="l">Narration</th><th>Dr/Cr</th><th>Amount</th><th></th></tr>
+${S.bk.map((b,i)=>`<tr><td>${b.date}</td><td class="l">${b.head}</td><td class="l">${b.nar}</td><td>${b.kind=="E"?"Dr":"Cr"}</td><td>${f2(b.amt)}</td><td><button class="s" onclick="S.bk.splice(${i},1);render()">✕</button></td></tr>`).join("")}</table>
+<p class="note">Sales and purchase invoices flow in automatically from the Sales/Purchase tab.</p></div>`}
+function addBk(){if(!+v("ba"))return;S.bk.push({date:v("bd"),kind:v("bk"),head:v("bh")||"General",nar:v("bn"),amt:+v("ba")});render()}
+const SEC={"194C":1,"194C-Co":2,"194J":10,"194I-Bldg":10,"194I-Mach":2,"194H":5,"194A":10,"192":0,"194Q":0.1};
+function tds(){const q=d=>{const m=+d.slice(5,7);return m>=4&&m<=6?"Q1":m>=7&&m<=9?"Q2":m>=10?"Q3":"Q4"};const g={};
+S.tds.filter(t=>inPer(t.date)).forEach(t=>{const k=t.sec+" "+q(t.date);const x=g[k]=g[k]||{a:0,t:0};x.a+=t.amt;x.t+=t.amt*t.rate/100});
+return `<div class="card"><h2>Record TDS deduction</h2><div class="f"><div><label>Date</label><input id="td" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+<div><label>Deductee</label><input id="tn"></div><div><label>PAN</label><input id="tp"></div>
+<div><label>Section</label><select id="ts" onchange="$('tr').value=SEC[this.value]">${Object.keys(SEC).map(k=>`<option>${k}</option>`).join("")}</select></div>
+<div><label>Amount paid ₹</label><input id="ta" type="number" step="any"></div><div><label>Rate % (no PAN: 20)</label><input id="tr" type="number" step="any" value="1"></div>
+<div><button class="p" onclick="addT()">Add</button></div></div><p class="note">Rates are indicative – confirm current rates and thresholds before filing.</p></div>
+<div class="card w"><h2>Entries</h2><table><tr><th>Date</th><th class="l">Deductee</th><th>PAN</th><th>Sec</th><th>Paid</th><th>Rate</th><th>TDS</th><th>Deposited</th><th></th></tr>
+${S.tds.map((t,i)=>!inPer(t.date)?'':`<tr><td>${t.date}</td><td class="l">${t.name}</td><td>${t.pan}</td><td>${t.sec}</td><td>${f2(t.amt)}</td><td>${t.rate}%</td><td>${f2(t.amt*t.rate/100)}</td><td><input type="checkbox" style="width:auto" ${t.dep?"checked":""} onchange="S.tds[${i}].dep=this.checked;render()"></td><td><button class="s" onclick="delTds(${i})">✕</button></td></tr>`).join("")}</table></div>
+<div class="card w"><h2>Section &amp; quarter summary (for 24Q/26Q)</h2><table><tr><th>Section / Qtr</th><th>Paid</th><th>TDS</th></tr>${Object.entries(g).map(([k,x])=>`<tr><td>${k}</td><td>${f2(x.a)}</td><td>${f2(x.t)}</td></tr>`).join("")}</table><p class="note">Deposit by 7th of next month; returns due 31 Jul / 31 Oct / 31 Jan / 31 May.</p></div>`}
+function addT(){if(!+v("ta"))return;S.tds.push({date:v("td"),name:v("tn"),pan:v("tp"),sec:v("ts"),amt:+v("ta"),rate:+v("tr"),dep:false});render()}
+let FY=curFY(),FM='all';
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function curFY(){const d=new Date();return d.getMonth()>=3?d.getFullYear():d.getFullYear()-1}
+function fyOf(d){const y=+String(d).slice(0,4),m=+String(d).slice(5,7);return m>=4?y:y-1}
+const inFY=d=>fyOf(d)==FY,inPer=d=>inFY(d)&&(FM=='all'||mon(d)==FM),fyl=y=>y+'-'+String(y+1).slice(2);
+function fyMonths(y){const a=[];for(let i=0;i<12;i++){const m=(i+3)%12+1,yy=m>=4?y:y+1;a.push(yy+'-'+String(m).padStart(2,'0'))}return a}
+function setFY(v){FY=+v;FM='all';render()}
+function perBar(){const fys=[...new Set(S.inv.map(x=>fyOf(x.date)).concat(S.bk.map(b=>fyOf(b.date)),S.tds.map(t=>fyOf(t.date)),[FY,curFY()]))].filter(y=>y>2000).sort((a,b)=>b-a);
+return `<div class='card'><div class='f'><div><label>Financial year</label><select onchange='setFY(this.value)'>${fys.map(y=>`<option value='${y}' ${y==FY?'selected':''}>FY ${fyl(y)} (Apr ${y} - Mar ${y+1})</option>`).join('')}</select></div>${tab==2||tab==5?'':`<div><label>Month</label><select onchange='FM=this.value;render()'><option value='all'>Full financial year</option>${fyMonths(FY).map(m=>`<option value='${m}' ${m==FM?'selected':''}>${MN[+m.slice(5)-1]} ${m.slice(0,4)}</option>`).join('')}</select></div>`}</div></div>`}
+function stk(y){if(S.stk&&S.stk.op!==undefined){const o={op:S.stk.op||0,cl:S.stk.cl||0};S.stk={};S.stk[curFY()]=o}S.stk=S.stk||{};return S.stk[y]=S.stk[y]||{op:0,cl:0}}
+function itv(y){S.itx=S.itx||{};return S.itx[y]=S.itx[y]||(y==curFY()&&S.it?{dep:S.it.dep||0,adv:S.it.adv||0,rate:S.it.rate||25}:{dep:0,adv:0,rate:25})}
+function it(){const t=itv(FY),R=rows().filter(x=>inFY(x.date)),inc=sum(R.filter(x=>x.type=='S'),'tv'),pur=sum(R.filter(x=>x.type=='P'),'tv'),E=sum(S.bk.filter(b=>b.kind=='E'&&inFY(b.date)),'amt'),I=sum(S.bk.filter(b=>b.kind=='I'&&inFY(b.date)),'amt'),s=stk(FY),pbt=inc+I-pur-E+s.cl-s.op,ti=Math.max(0,pbt-t.dep),tax=ti*t.rate/100,cess=tax*0.04,tot=tax+cess,bal=tot-t.adv;
+return `<div class='card w'><h2>Income tax computation - FY ${fyl(FY)}</h2><table>
+<tr><td>Profit before depreciation (from Books, full year)</td><td>${f2(pbt)}</td></tr>
+<tr><td>Less: depreciation (as per IT Act)</td><td><input type='number' value='${t.dep}' onchange='itv(FY).dep=+this.value;render()' style='width:140px'></td></tr>
+<tr class='t'><td>Taxable income</td><td>${f2(ti)}</td></tr>
+<tr><td>Tax rate</td><td><select onchange='itv(FY).rate=+this.value;render()' style='width:200px'><option value='22' ${t.rate==22?'selected':''}>22% (Sec 115BAA)</option><option value='25' ${t.rate==25?'selected':''}>25% (turnover up to 400 cr)</option><option value='30' ${t.rate==30?'selected':''}>30%</option></select></td></tr>
+<tr><td>Income tax</td><td>${f2(tax)}</td></tr><tr><td>Health &amp; education cess 4%</td><td>${f2(cess)}</td></tr><tr class='t'><td>Total tax liability</td><td>${f2(tot)}</td></tr>
+<tr><td>Less: advance tax / TDS / TCS credit</td><td><input type='number' value='${t.adv}' onchange='itv(FY).adv=+this.value;render()' style='width:140px'></td></tr>
+<tr class='t'><td>${bal>=0?'Balance tax payable':'Refund due'}</td><td>${f2(Math.abs(bal))}</td></tr></table>
+<p class='note'>Indicative only - surcharge, MAT/AMT, carried-forward losses and 115BAA conditions are not modelled. Advance tax dates: 15 Jun, 15 Sep, 15 Dec, 15 Mar.</p><button class='s' onclick="csv('pl')">Export P&amp;L CSV</button></div>`}
+function itOld(){const R=rows(),inc=sum(R.filter(x=>x.type=="S"),"tv"),pur=sum(R.filter(x=>x.type=="P"),"tv"),E=sum(S.bk.filter(b=>b.kind=="E"),"amt"),I=sum(S.bk.filter(b=>b.kind=="I"),"amt");
+const pbt=inc+I-pur-E+((S.stk||{}).cl||0)-((S.stk||{}).op||0),ti=Math.max(0,pbt-S.it.dep),tax=ti*S.it.rate/100,cess=tax*0.04,tot=tax+cess,bal=tot-S.it.adv;
+return `<div class="card w"><h2>Income tax computation (company)</h2><table><tr><td>Profit before depreciation (from Books)</td><td>${f2(pbt)}</td></tr>
+<tr><td>Less: depreciation (as per IT Act)</td><td><input type="number" value="${S.it.dep}" onchange="S.it.dep=+this.value;render()" style="width:140px"></td></tr>
+<tr class="t"><td>Taxable income</td><td>${f2(ti)}</td></tr>
+<tr><td>Tax rate</td><td><select onchange="S.it.rate=+this.value;render()" style="width:200px"><option value="22" ${S.it.rate==22?"selected":""}>22% (Sec 115BAA)</option><option value="25" ${S.it.rate==25?"selected":""}>25% (turnover ≤ ₹400 cr)</option><option value="30" ${S.it.rate==30?"selected":""}>30%</option></select></td></tr>
+<tr><td>Income tax</td><td>${f2(tax)}</td></tr><tr><td>Health &amp; education cess 4%</td><td>${f2(cess)}</td></tr><tr class="t"><td>Total tax liability</td><td>${f2(tot)}</td></tr>
+<tr><td>Less: advance tax / TDS / TCS credit</td><td><input type="number" value="${S.it.adv}" onchange="S.it.adv=+this.value;render()" style="width:140px"></td></tr>
+<tr class="t"><td>${bal>=0?"Balance tax payable":"Refund due"}</td><td>${f2(Math.abs(bal))}</td></tr></table>
+<p class="note">Indicative only – surcharge, MAT/AMT, carried-forward losses, and 115BAA conditions are not modelled. Advance tax: 15 Jun, 15 Sep, 15 Dec, 15 Mar.</p>
+<button class="s" onclick="csv('pl')">Export P&amp;L CSV</button></div>`}
+function csv(w){let o=[];if(w=="gstr1"){o=[["Invoice no","Date","Party","GSTIN","HSN","Qty","Taxable","GST%","CGST","SGST","IGST","Invoice value"]];
+rows().filter(x=>x.type=="S"&&mon(x.date)==gm&&!x.bad).forEach(x=>o.push([x.no,x.date,x.party,x.gstin,x.hsn,x.qty,x.tv,x.gst,x.cg,x.sg,x.ig,x.tot]))}
+else{o=[["Date","Kind","Head","Narration","Amount"]].concat(S.bk.map(b=>[b.date,b.kind,b.head,b.nar,b.amt]))}
+const t=o.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\n");
+const a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(t);a.download=w+".csv";a.click()}
+let scan=null,scanMsg='',scanT='P';
+function scanCard(){return `<div class='card'><h2>Upload invoice (auto entry)</h2><div class='f'><div><label>Invoice type</label><select id='st'><option value='P' ${scanT=='P'?'selected':''}>Purchase bill</option><option value='S' ${scanT=='S'?'selected':''}>Sales invoice</option></select></div><div><label>File: image, PDF, Excel, CSV</label><input id='sf' type='file' multiple accept='image/*,.pdf,.csv,.txt,.xlsx,.xls'></div><div><button class='p' onclick='scanBill()'>Read bill</button></div></div><p class='note' id='sm'>${E(scanMsg)}</p>${scan?scanPrev():''}</div>`}
+function loadJS(u){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function scanBill(){const fs=[...($('sf').files||[])];if(!fs.length){$('sm').textContent='Choose a file first';return}
+scanT=v('st');let sm,lim;try{sm=await claude.use('sample');lim=sm&&await sm.limits()}catch(e){}
+if(!sm||!lim||!lim.images){$('sm').textContent='Invoice reading is not available in this view.';return}
+$('sm').textContent='Preparing file...';const imgs=[];let txt='';
+try{for(const f of fs){const n=f.name.toLowerCase();
+if(n.endsWith('.pdf')||f.type=='application/pdf'){if(!window.pdfjsLib){await loadJS('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
+const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let i=1;i<=Math.min(pdf.numPages,lim.images.maxCount);i++){const pg=await pdf.getPage(i),vp=pg.getViewport({scale:1.6}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;imgs.push(await new Promise(r=>c.toBlob(r,'image/jpeg',0.85)))}}
+else if(/\.(xlsx|xls)$/.test(n)){if(!window.XLSX)await loadJS('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const wb=XLSX.read(await f.arrayBuffer());wb.SheetNames.forEach(s=>{txt+='\n'+XLSX.utils.sheet_to_csv(wb.Sheets[s])})}
+else if(/\.(csv|txt|json)$/.test(n)){txt+='\n'+await f.text()}
+else if(f.type.startsWith('image/'))imgs.push(f);
+else{$('sm').textContent='File type not supported: '+f.name+'. Use image, PDF, Excel, CSV or text.';return}}}
+catch(e){$('sm').textContent='Could not open the file. Try another format.';return}
+imgs.splice(lim.images.maxCount);txt=txt.slice(0,20000);$('sm').textContent='Reading invoice...';
+const kind=scanT=='S'?'sales invoice issued by our company (the party is the customer/buyer)':'purchase bill received by our company (the party is the supplier/seller)';
+try{const r=await sm.json('You are reading an Indian GST '+kind+'. The document is attached as images and/or as text below. Return a JSON object with keys: supplier (the party name), gstin (the party GSTIN), address, state (the party state), invoice_no, date (YYYY-MM-DD), igst (true only if IGST is charged, else false), items (array of objects with keys description, hsn, qty, rate, gst_percent). rate is the unit price before tax. gst_percent is the total GST percent on that item (CGST+SGST combined, or the IGST rate). Use empty string or 0 when something is not readable; never guess.'+(txt?'\n\nDocument text:\n'+txt:''),imgs.length?{images:imgs}:{});
+if(!r||!Array.isArray(r.items)||!r.items.length){$('sm').textContent='Could not find items in this document. Try a clearer copy.';return}
+scan=r;scanMsg='';render()}catch(e){$('sm').textContent=e&&e.code=='not_granted'?'Permission was declined.':'Could not read the document. Try a clearer copy.'}}
+async function scanOld(){const f=$('sf').files[0];if(!f){$('sm').textContent='Choose a bill image first';return}
+let sm;try{sm=await claude.use('sample');const lim=sm&&await sm.limits();if(!sm||!lim||!lim.images){$('sm').textContent='Bill reading is not available in this view.';return}}catch(e){$('sm').textContent='Bill reading is not available in this view.';return}
+$('sm').textContent='Reading bill...';
+try{const r=await sm.json('You are reading an Indian GST purchase invoice (image attached). Return a JSON object with keys: supplier, gstin, address, state, invoice_no, date (YYYY-MM-DD), igst (true only if IGST is charged, else false), items (array of objects with keys description, hsn, qty, rate, gst_percent). rate is the unit price before tax. gst_percent is the total GST percent on that item (CGST+SGST combined, or the IGST rate). Use empty string or 0 when something is not readable; never guess.',{images:[f]});
+if(!r||!Array.isArray(r.items)||!r.items.length){$('sm').textContent='Could not find items on this bill. Try a clearer photo.';return}
+scan=r;scanMsg='';render()}catch(e){$('sm').textContent=e&&e.code=='not_granted'?'Permission was declined.':'Could not read the bill. Try a clearer photo.'}}
+function scanPrev(){const r=scan,dup=S.inv.some(x=>x.type==scanT&&x.no==r.invoice_no&&x.party==r.supplier);
+return `<div style='border-top:1px solid var(--bd);margin-top:10px;padding-top:10px'><b>Review before adding</b><div class='f'><div><label>Supplier</label><input id='xs' value='${E(r.supplier)}'></div><div><label>GSTIN</label><input id='xg' value='${E(r.gstin)}'></div><div><label>State</label><input id='xt' value='${E(r.state)}'></div><div><label>Invoice no.</label><input id='xn' value='${E(r.invoice_no)}'></div><div><label>Date</label><input id='xd' type='date' value='${E(r.date)}'></div></div><div class='w'><table><tr><th class='l'>Item</th><th>HSN</th><th>Qty</th><th>Rate</th><th>GST%</th></tr>${r.items.map(i=>`<tr><td class='l'>${E(i.description)}</td><td>${E(i.hsn)}</td><td>${E(i.qty)}</td><td>${E(i.rate)}</td><td>${E(i.gst_percent)}</td></tr>`).join('')}</table></div>${dup?`<p style='color:var(--wr)'>A purchase with this supplier and invoice number already exists.</p>`:''}<p class='note'>Check every figure against the bill. ${r.igst?'IGST bill (inter-state).':'CGST + SGST bill (intra-state).'} Item figures can be corrected with Edit after adding.</p><button class='p' onclick='addScan()'>Add to ${scanT=='S'?'sales':'purchases'}</button> <button class='s' onclick='scan=null;render()'>Discard</button></div>`}
+function addScan(){const r=scan;if(!r)return;{const g=v('xg').toUpperCase().trim();if(g){const e=gErr(g);if(e){$('sm').style.color='var(--wr)';$('sm').textContent='GSTIN error: '+e+' Correct it in the review box.';return}}}const nm=v('xs').trim()||'Supplier',gs=v('xg').toUpperCase().trim(),st=v('xt').trim(),no=v('xn').trim()||(scanT=='S'?'INV-':'PUR-')+String(S.inv.filter(y=>y.type==scanT).length+1).padStart(3,'0'),dt=v('xd')||new Date().toISOString().slice(0,10),t=Date.now();
+if(!S.pt.some(p=>p.name==nm))S.pt.push({name:nm,gstin:gs,state:st,addr:r.address||''});
+r.items.forEach((i,k)=>S.inv.push({id:t+k,type:scanT,date:dt,no,party:nm,gstin:gs,cat:gs?'B2B':'B2C',item:i.description||'',hsn:String(i.hsn||''),qty:+i.qty||1,rate:+i.rate||0,gst:+i.gst_percent||0,inter:!!r.igst}));
+scan=null;scanMsg='Added '+r.items.length+' item(s) to '+(scanT=='S'?'sales':'purchases')+'. Please verify against the document.';render()}
+const D30=30*864e5;
+function purge(){S.trash=(S.trash||[]).filter(t=>Date.now()-t.at<D30)}
+function toTrash(kind,item,extra,label){S.trash=S.trash||[];S.trash.push({tid:Date.now()*1000+Math.floor(Math.random()*1000),kind,item,extra:extra||{},label,at:Date.now()})}
+function delInv(id){const x=S.inv.find(y=>y.id==id);if(!x)return;const left=S.inv.filter(y=>y.id!=id&&y.no==x.no&&y.type==x.type).length,ex={};
+if(!left){ex.pay=S.pay.filter(p=>p.no==x.no&&p.type==x.type);ex.bank=S.bank.filter(b=>ex.pay.some(p=>p.id==b.pid));S.pay=S.pay.filter(p=>!ex.pay.includes(p));S.bank=S.bank.filter(b=>!ex.bank.includes(b))}
+toTrash('inv',x,ex,(x.type=='S'?'Sale ':'Purchase ')+x.no+' - '+x.party+' - '+(x.item||''));S.inv=S.inv.filter(y=>y.id!=id);render()}
+function delTds(i){const t=S.tds[i];if(!t)return;toTrash('tds',t,null,'TDS '+t.sec+' - '+t.name);S.tds.splice(i,1);render()}
+function delBank(i){const b=S.bank[i];if(!b)return;toTrash('bank',b,null,'Bank '+(b.t=='R'?'receipt ':'payment ')+f2(b.amt)+' - '+(b.nar||''));S.bank.splice(i,1);render()}
+function delPt(i){const p=S.pt[i];if(!p)return;toTrash('pt',p,null,'Party '+p.name);S.pt.splice(i,1);render()}
+function restore(tid){const t=(S.trash||[]).find(x=>x.tid==tid);if(!t)return;const k=t.kind,e=t.extra||{};
+if(k=='all'){const cur=JSON.parse(JSON.stringify(S));cur.trash=[];const tr=S.trash.filter(x=>x.tid!=tid);S=Object.assign(D0(),t.item);S.trash=tr;toTrash('all',cur,null,'Data before restore')}
+else{({inv:()=>S.inv.push(t.item),bk:()=>S.bk.push(t.item),tds:()=>S.tds.push(t.item),bank:()=>S.bank.push(t.item),pt:()=>S.pt.push(t.item),pay:()=>S.pay.push(t.item)})[k]();(e.pay||[]).forEach(p=>S.pay.push(p));(e.bank||[]).forEach(b=>S.bank.push(b));S.trash=S.trash.filter(x=>x.tid!=tid)}
+render()}
+function binAsk(tid){const d=document.createElement('div');d.id='bc';d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px';
+d.innerHTML=`<div class='card' style='max-width:380px;margin:0'><h2>Delete permanently?</h2><p>${tid=='all'?'Everything in the Recycle Bin will be deleted permanently.':'This item will be deleted permanently.'} It cannot be restored afterwards.</p><button class='p' style='background:#b91c1c' onclick="binDel('${tid}')">Yes, delete permanently</button> <button class='s' onclick="document.getElementById('bc').remove()">No, keep it</button></div>`;document.body.appendChild(d)}
+function binDel(tid){const o=document.getElementById('bc');if(o)o.remove();S.trash=tid=='all'?[]:(S.trash||[]).filter(t=>t.tid!=tid);render()}
+function bin(){const T=(S.trash||[]).slice().sort((a,b)=>b.at-a.at),N={inv:'Invoice',bk:'Book entry',tds:'TDS',bank:'Bank',pt:'Party',pay:'Payment',all:'All data'};return `<div class='card w'><h2>Recycle Bin</h2><p class='note'>Deleted items are kept for 30 days and then removed permanently. Restore brings an item back together with its linked payments.</p>${T.length?`<button class='s' onclick="binAsk('all')">Empty Recycle Bin</button>`:''}<table><tr><th class='l'>Item</th><th>Type</th><th>Deleted on</th><th>Days left</th><th></th></tr>${T.map(t=>`<tr><td class='l'>${E(t.label)}</td><td>${E(N[t.kind])}</td><td>${new Date(t.at).toLocaleDateString('en-GB')}</td><td>${Math.max(0,Math.ceil((t.at+D30-Date.now())/864e5))}</td><td><button class='s' onclick='restore(${t.tid})'>Restore</button> <button class='s' onclick="binAsk('${t.tid}')">Delete</button></td></tr>`).join('')||'<tr><td colspan=5>Recycle Bin is empty</td></tr>'}</table></div>`}
+let HOST=false;
+const SC={'01':'Jammu and Kashmir','02':'Himachal Pradesh','03':'Punjab','04':'Chandigarh','05':'Uttarakhand','06':'Haryana','07':'Delhi','08':'Rajasthan','09':'Uttar Pradesh','10':'Bihar','11':'Sikkim','12':'Arunachal Pradesh','13':'Nagaland','14':'Manipur','15':'Mizoram','16':'Tripura','17':'Meghalaya','18':'Assam','19':'West Bengal','20':'Jharkhand','21':'Odisha','22':'Chhattisgarh','23':'Madhya Pradesh','24':'Gujarat','26':'Dadra and Nagar Haveli and Daman and Diu','27':'Maharashtra','29':'Karnataka','30':'Goa','31':'Lakshadweep','32':'Kerala','33':'Tamil Nadu','34':'Puducherry','35':'Andaman and Nicobar Islands','36':'Telangana','37':'Andhra Pradesh','38':'Ladakh','97':'Other Territory','99':'Centre Jurisdiction'};
+function gChk(g){const c='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';let s=0;for(let i=0;i<14;i++){const p=c.indexOf(g[i])*(i%2?2:1);s+=Math.floor(p/36)+p%36}return c[(36-s%36)%36]}
+function gErr(g){if(!/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(g))return 'Invalid GSTIN format. It must be 15 characters, for example 36ABCDE1234F1Z1.';if(!SC[g.slice(0,2)])return 'Invalid GSTIN: state code '+g.slice(0,2)+' does not exist.';if(gChk(g)!=g[14])return 'Invalid GSTIN: the check digit does not match. Please re-check the number.';return ''}
+const validG=g=>!!g&&!gErr(String(g).toUpperCase());
+function gfill(){const m=$('gm');if(!m)return;const g=v('pg2').trim().toUpperCase();if(v('pty')=='B2C'||!g){m.textContent='';return}
+if(g.length<15){m.style.color='var(--mu)';m.textContent='GSTIN '+g.length+'/15';return}
+const e=gErr(g);if(e){m.style.color='var(--wr)';m.textContent=e;return}
+const p=S.pt.find(x=>(x.gstin||'')==g);if(p){$('pt').value=S.pt.indexOf(p);$('gn').value=''}else $('pt').value='';
+m.style.color='var(--ac)';m.textContent='Valid GSTIN - '+SC[g.slice(0,2)]+' - PAN '+g.slice(2,12)+(p?' - '+p.name:' - new party: enter the name')}
+function pgfill(){const g=v('pg').trim().toUpperCase(),m=$('pm');m.style.color='var(--wr)';if(g.length<15){m.style.color='var(--mu)';m.textContent=g?'GSTIN '+g.length+'/15':'';return}const e=gErr(g);if(e){m.textContent=e;return}const d=S.pt.find(p=>p.gstin==g);m.style.color='var(--ac)';if(d){m.textContent='Already saved as '+d.name;return}if(!v('ps'))$('ps').value=SC[g.slice(0,2)];m.textContent='Valid GSTIN - '+SC[g.slice(0,2)]+' - PAN '+g.slice(2,12)}
+function badBanner(){const n=rows().filter(x=>x.bad).length;return n?`<div class='card' style='border-color:var(--wr)'><b style='color:var(--wr)'>${n} entr${n>1?'ies have':'y has'} a GSTIN error and ${n>1?'are':'is'} excluded from the GST return.</b> ${HOST?'Use Edit to correct the GSTIN.':'Please inform the host to correct it.'}</div>`:''}
+function pst(x){const tot=sum(rows().filter(y=>y.no==x.no&&y.type==x.type),'tot'),pd=sum(S.pay.filter(p=>p.no==x.no&&p.type==x.type),'amt');return{tot,pd,bal:tot-pd,pc:tot?Math.round(pd/tot*100):0,st:pd<=0?'Unpaid':pd>=tot-0.01?'Paid':'Partial'}}
+function pc(x){const s=pst(x);return `<td>${f2(s.pd)} (${s.pc}%)</td><td>${s.st}</td>`}
+function payBox(id){const x=S.inv.find(y=>y.id==id);if(!x)return;const o=document.getElementById('pb');if(o)o.remove();const s=pst(x),sale=x.type=='S',L=S.pay.filter(p=>p.no==x.no&&p.type==x.type),d=document.createElement('div');d.id='pb';d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+d.innerHTML=`<div class='card' style='max-width:480px;width:100%;margin:0'><h2>${sale?'Payment received':'Payment made'} &ndash; ${E(x.no)}</h2><p>${E(x.party)}<br>Invoice value: ${f2(s.tot)} | ${sale?'Received':'Paid'}: ${f2(s.pd)} (${s.pc}%) | Balance: <b>${f2(s.bal)}</b> | ${s.st}</p><div class='f'><div><label>Date</label><input id='yd' type='date' value='${new Date().toISOString().slice(0,10)}'></div><div><label>Amount ₹</label><input id='ya' type='number' step='any' value='${s.bal>0?s.bal.toFixed(2):''}'></div><div><label>Mode</label><select id='ym'><option>NEFT/RTGS</option><option>UPI</option><option>Cheque</option><option>Cash</option></select></div></div><label style='margin-top:8px'><input type='checkbox' id='yb' checked style='width:auto'> Also add to Bank book (not for cash)</label><p id='ye' style='color:var(--wr)'></p><p><button class='p' onclick='addPay(${id})'>Save payment</button> <button class='s' onclick="document.getElementById('pb').remove()">Close</button></p>${L.length?`<table><tr><th>Date</th><th>Mode</th><th>Amount</th><th></th></tr>${L.map(p=>`<tr><td>${p.date}</td><td>${E(p.mode)}</td><td>${f2(p.amt)}</td><td><button class='s' onclick='delPay(${p.id},${id})'>✕</button></td></tr>`).join('')}</table>`:''}</div>`;document.body.appendChild(d)}
+function addPay(id){const x=S.inv.find(y=>y.id==id);if(!x)return;const a=+v('ya'),s=pst(x),sale=x.type=='S';if(!(a>0)){$('ye').textContent='Enter a valid amount';return}if(a>s.bal+0.01){$('ye').textContent='Amount is more than the balance ('+f2(s.bal)+')';return}
+const pid=Date.now(),dt=v('yd'),md=v('ym');S.pay.push({id:pid,no:x.no,type:x.type,date:dt,amt:a,mode:md});if($('yb').checked&&md!='Cash')S.bank.push({date:dt,t:sale?'R':'P',nar:(sale?'Receipt ':'Payment ')+x.no+' '+x.party,mode:md,ref:'',amt:a,pid});render();payBox(id)}
+function delPay(pid,id){const p=S.pay.find(q=>q.id==pid);if(p)toTrash('pay',p,{bank:S.bank.filter(b=>b.pid==pid)},'Payment '+p.no+' - '+f2(p.amt));S.pay=S.pay.filter(p=>p.id!=pid);S.bank=S.bank.filter(b=>b.pid!=pid);render();payBox(id)}
+function askClear(){const d=document.createElement('div');d.id='cf';d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px';
+d.innerHTML=`<div class='card' style='max-width:380px;margin:0'><h2>Clear all data?</h2><p>This will permanently delete all invoices, books, TDS, bank entries, parties and company details${ref?' for everyone using this shared page':''}. A full backup is kept in the Recycle Bin for 30 days.</p><button class='p' style='background:#b91c1c' onclick="doClear()">Yes, clear all data</button> <button class='s' onclick="$('cf').remove()">No, stop</button></div>`;document.body.appendChild(d)}
+function doClear(){const old=S.trash||[],snap=JSON.parse(JSON.stringify(S));snap.trash=[];$('cf').remove();S=D0();S.trash=old;toTrash('all',snap,null,'Full data backup before Clear all');ed=null;render()}
+function sample(){S.pay=S.pay.filter(x=>!x.smp);S.inv=S.inv.filter(x=>!x.smp);S.bk=S.bk.filter(x=>!x.smp);S.tds=S.tds.filter(x=>!x.smp);const n0=S.inv.length,b0=S.bk.length,t0=S.tds.length,d=new Date(),m=d.toISOString().slice(0,7);
+S.inv.push({id:1,type:"S",date:m+"-05",no:"INV-001",party:"Sri Home Decor",gstin:"36ABCDE1234F1Z1",item:"Sofa set",hsn:"9401",qty:10,rate:25000,gst:18,inter:false},
+{id:2,type:"S",date:m+"-12",no:"INV-002",party:"Chennai Interiors",gstin:"33ABCDE1234F1Z7",item:"Dining table",hsn:"9403",qty:6,rate:18000,gst:18,inter:true},
+{id:3,type:"P",date:m+"-03",no:"P-77",party:"Timber Traders",gstin:"36PQRSX1234F1ZY",item:"Teak wood",hsn:"4407",qty:40,rate:3000,gst:18,inter:false});
+S.bk.push({date:m+"-01",kind:"E",head:"Rent",nar:"Showroom rent",amt:40000});
+S.tds.push({date:m+"-01",name:"Landlord",pan:"ABCDE1234F",sec:"194I-Bldg",amt:40000,rate:10,dep:false});S.inv.slice(n0).forEach(x=>x.smp=1);S.bk.slice(b0).forEach(x=>x.smp=1);S.tds.slice(t0).forEach(x=>x.smp=1);S.pay.push({id:9001,no:'INV-001',type:'S',date:m+'-10',amt:100000,mode:'UPI',smp:1});render()}
+const E=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CF=[['name','Company name'],['gstin','GSTIN'],['pan','PAN'],['state','State'],['addr','Address'],['ph','Phone / email'],['bank','Bank name & branch'],['acc','Account no.'],['ifsc','IFSC']];
+function mast(){return `<div class='card'><h2>Company details (printed on invoices)</h2><div class='f'>${CF.map(([k,l])=>`<div><label>${l}</label><input value="${E(S.co[k])}" onchange='S.co.${k}=this.value;save()'></div>`).join('')}</div></div>
+<div class='card'><h2>Add customer / supplier</h2><div class='f'><div><label>Name</label><input id='pn'></div><div><label>GSTIN (blank = B2C)</label><input id='pg' maxlength='15' style='text-transform:uppercase' oninput='pgfill()'></div><div><label>State</label><input id='ps'></div><div><label>Address</label><input id='pa'></div><div><button class='p' onclick='addP()'>Add</button></div></div><p id='pm' class='note' style='color:var(--wr)'></p></div>
+<div class='card w'><table><tr><th class='l'>Name</th><th>GSTIN</th><th>State</th><th class='l'>Address</th><th></th></tr>${S.pt.map((p,i)=>`<tr><td class='l'>${E(p.name)}</td><td>${E(p.gstin)||'B2C'}</td><td>${E(p.state)}</td><td class='l'>${E(p.addr)}</td><td><button class='s' onclick='delPt(${i})'>✕</button></td></tr>`).join('')}</table></div>`}
+let ed=null;
+function pfill(i){const p=S.pt[i];$('pg2').value=p?p.gstin||'':'';if(p)$('pty').value=p.gstin?'B2B':'B2C';gfill()}
+function editInv(id){const x=S.inv.find(y=>y.id==id);if(!x||!HOST)return;ed=id;tab=1;render();const set=(k,val)=>{$(k).value=val},pi=S.pt.findIndex(p=>p.name==x.party);
+set('ty',x.type);set('dt',x.date);set('no',x.no);set('pt',pi>=0?pi:'');set('gn',pi>=0?'':x.party);set('pg2',x.gstin||'');set('it',x.item||'');set('hs',x.hsn||'');set('qt',x.qty);set('rt',x.rate);set('gs',x.gst);set('in',x.inter?'1':'0');window.scrollTo(0,0)}
+function cancelEd(){ed=null;render()}
+function addP(){if(!v('pn').trim()){$('pm').textContent='Enter the party name';return}const g=v('pg').trim().toUpperCase();if(g){const e=gErr(g);if(e){$('pm').textContent=e;return}const d=S.pt.find(p=>p.gstin==g);if(d){$('pm').textContent='This GSTIN already exists for '+d.name;return}}
+S.pt.push({name:v('pn').trim(),gstin:g,state:v('ps')||(g?SC[g.slice(0,2)]:''),addr:v('pa')});render()}
+function bank(){let bal=0;return `<div class='card'><h2>Bank entry</h2><div class='f'><div><label>Date</label><input id='kd' type='date' value='${new Date().toISOString().slice(0,10)}'></div><div><label>Type</label><select id='kt'><option value='R'>Receipt</option><option value='P'>Payment</option></select></div><div><label>Party / narration</label><input id='kn'></div><div><label>Mode</label><select id='km'><option>NEFT/RTGS</option><option>UPI</option><option>Cheque</option><option>Cash deposit</option></select></div><div><label>Ref no.</label><input id='kr'></div><div><label>Amount ₹</label><input id='ka' type='number' step='any'></div><div><button class='p' onclick='addB()'>Add</button></div></div></div>
+<div class='card w'><h2>Bank book</h2><table><tr><th>Date</th><th class='l'>Narration</th><th>Mode</th><th>Ref</th><th>Receipt</th><th>Payment</th><th>Balance</th><th></th></tr>${S.bank.map((b,i)=>{bal+=b.t=='R'?b.amt:-b.amt;return `<tr><td>${b.date}</td><td class='l'>${E(b.nar)}</td><td>${E(b.mode)}</td><td>${E(b.ref)}</td><td>${b.t=='R'?f2(b.amt):''}</td><td>${b.t=='P'?f2(b.amt):''}</td><td>${f2(bal)}</td><td><button class='s' onclick='delBank(${i})'>✕</button></td></tr>`}).join('')}<tr class='t'><td colspan='6'>Closing balance</td><td>${f2(bal)}</td><td></td></tr></table><p class='note'>Bank entries track cash movement. Record expenses in Books and sales in Sales/Purchase.</p></div>`}
+function addB(){if(!+v('ka'))return;S.bank.push({date:v('kd'),t:v('kt'),nar:v('kn'),mode:v('km'),ref:v('kr'),amt:+v('ka')});render()}
+function words(n){n=Math.round(n*100)/100;const r=Math.floor(n),p=Math.round((n-r)*100);const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],b=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+const t=x=>x<20?a[x]:b[Math.floor(x/10)]+(x%10?' '+a[x%10]:''),h=x=>(x>99?a[Math.floor(x/100)]+' Hundred'+(x%100?' ':''):'')+(x%100?t(x%100):'');
+let s='';const c=Math.floor(r/1e7),l=Math.floor(r%1e7/1e5),th=Math.floor(r%1e5/1e3),rs=r%1e3;
+if(c)s+=h(c)+' Crore ';if(l)s+=h(l)+' Lakh ';if(th)s+=h(th)+' Thousand ';if(rs)s+=h(rs);
+return 'Indian Rupees '+(s.trim()||'Zero')+(p?' and '+t(p)+' Paise':'')+' Only'}
+function pr(no){const R=rows().filter(x=>x.type=='S'&&x.no==no);if(!R.length)return;const x0=R[0],C=S.co,P=S.pt.find(p=>p.name==x0.party)||{name:x0.party,gstin:x0.gstin||'',addr:'',state:''},I=R.some(x=>x.inter),T=k=>f2(sum(R,k));
+const hd=I?`<th colspan='2'>IGST</th>`:`<th colspan='2'>CGST</th><th colspan='2'>SGST</th>`,sb=I?`<th>Rate</th><th>Amount</th>`:`<th>Rate</th><th>Amount</th><th>Rate</th><th>Amount</th>`;
+const tx=x=>I?`<td>${x.gst}%</td><td>${f2(x.ig)}</td>`:`<td>${x.gst/2}%</td><td>${f2(x.cg)}</td><td>${x.gst/2}%</td><td>${f2(x.sg)}</td>`,tt=I?`<td></td><td>${T('ig')}</td>`:`<td></td><td>${T('cg')}</td><td></td><td>${T('sg')}</td>`;
+const d=document.createElement('div');d.id='pv';
+d.innerHTML=`<div class='np'><button class='p' onclick='window.print()'>Print</button> <button class='s' onclick='this.parentNode.parentNode.remove()'>Close</button></div><style>.inv td,.inv th{border:1px solid #000!important;padding:4px 6px;color:#000}.inv .l{text-align:left}</style><div class='inv' style='background:#fff;color:#000;padding:20px;max-width:880px;margin:auto;border:1px solid #000;font-size:12px'>
+<div style='text-align:center'><div style='font-size:20px;font-weight:700'>${E(C.name)||'Company Name'}</div>${E(C.addr)}<br>GSTIN: ${E(C.gstin)} | PAN: ${E(C.pan)}${C.ph?' | '+E(C.ph):''}</div>
+<div style='text-align:center;font-weight:700;font-size:15px;margin:10px 0;border-top:1px solid #000;border-bottom:1px solid #000;padding:5px'>TAX INVOICE</div>
+<div style='display:flex;justify-content:space-between;gap:12px'><div style='flex:1'><b>Bill To</b><br>${E(P.name)}<br>${E(P.addr)}<br>State: ${E(P.state)}<br>GSTIN: ${E(P.gstin)||'Unregistered'}</div><div style='text-align:right'>Invoice No: <b>${E(no)}</b><br>Date: ${x0.date.split('-').reverse().join('-')}<br>Place of Supply: ${E(P.state)}</div></div>
+<table style='margin-top:10px;border-collapse:collapse;width:100%'><tr><th rowspan='2'>Sl</th><th rowspan='2' class='l'>Description</th><th rowspan='2'>HSN</th><th rowspan='2'>Qty</th><th rowspan='2'>Rate</th><th rowspan='2'>Taxable Value</th>${hd}<th rowspan='2'>Total</th></tr><tr>${sb}</tr>${R.map((x,i)=>`<tr><td>${i+1}</td><td class='l'>${E(x.item)}</td><td>${E(x.hsn)}</td><td>${x.qty}</td><td>${f2(x.rate)}</td><td>${f2(x.tv)}</td>${tx(x)}<td>${f2(x.tot)}</td></tr>`).join('')}<tr style='font-weight:700'><td colspan='3'>Total</td><td>${sum(R,'qty')}</td><td></td><td>${T('tv')}</td>${tt}<td>${T('tot')}</td></tr></table>
+<p><b>Total Invoice Value: ₹ ${T('tot')}</b><br>Amount in words: ${words(sum(R,'tot'))}</p>${C.bank||C.acc?`<p><b>Bank Details</b><br>${E(C.bank)}<br>A/c No: ${E(C.acc)} | IFSC: ${E(C.ifsc)}</p>`:''}<div style='text-align:right;margin-top:50px'>For <b>${E(C.name)}</b><br><br><br>Authorised Signatory</div></div>`;document.body.appendChild(d)}
+function prOld(no){const R=rows().filter(x=>x.type=='S'&&x.no==no);if(!R.length)return;const x0=R[0],C=S.co,P=S.pt.find(p=>p.name==x0.party)||{name:x0.party,gstin:'',addr:'',state:''},T=k=>f2(sum(R,k));
+const d=document.createElement('div');d.id='pv';d.innerHTML=`<div class='np'><button class='p' onclick='window.print()'>Print</button> <button class='s' onclick='this.parentNode.parentNode.remove()'>Close</button></div><div class='inv' style='background:#fff;color:#000;padding:18px;max-width:840px;margin:auto;border:1px solid #000'><h2 style='text-align:center;margin:0'>TAX INVOICE</h2><div style='display:flex;justify-content:space-between;margin-top:8px'><div><b>${E(C.name)||'Your company'}</b><br>${E(C.addr)}<br>GSTIN: ${E(C.gstin)||'-'} &middot; PAN: ${E(C.pan)||'-'}<br>${E(C.ph)}</div><div>Invoice no: <b>${E(no)}</b><br>Date: ${x0.date}</div></div><div style='margin:8px 0;border-top:1px solid #000;padding-top:6px'><b>Bill to:</b> ${E(P.name)}<br>${E(P.addr)} ${E(P.state)}<br>GSTIN: ${E(P.gstin)||'Unregistered (B2C)'}</div><div class='w'><table><tr><th>#</th><th class='l'>Item</th><th>HSN</th><th>Qty</th><th>Rate</th><th>Taxable</th><th>GST%</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total</th></tr>${R.map((x,i)=>`<tr><td>${i+1}</td><td class='l'>${E(x.item)}</td><td>${E(x.hsn)}</td><td>${x.qty}</td><td>${f2(x.rate)}</td><td>${f2(x.tv)}</td><td>${x.gst}</td><td>${f2(x.cg)}</td><td>${f2(x.sg)}</td><td>${f2(x.ig)}</td><td>${f2(x.tot)}</td></tr>`).join('')}<tr class='t'><td></td><td class='l'>Total</td><td></td><td>${sum(R,'qty')}</td><td></td><td>${T('tv')}</td><td></td><td>${T('cg')}</td><td>${T('sg')}</td><td>${T('ig')}</td><td>${T('tot')}</td></tr></table></div><p>Bank: ${E(C.bank)} &middot; A/c ${E(C.acc)} &middot; IFSC ${E(C.ifsc)}</p><p style='text-align:right;margin-top:40px'>For ${E(C.name)}<br><br>Authorised signatory</p></div>`;document.body.appendChild(d)}
+try{claude.use('user').then(u=>{HOST=!!(u&&u.isOwner());draw()}).catch(()=>{})}catch(e){}
+render();
+(async()=>{try{const db=await claude.use("db");if(!db)return;const r=db.doc("books/main");
+r.onSnapshot(s=>{ref=r;$("sy").textContent="● Shared sync on";
+if(s.exists){const j=(s.data()||{}).json;if(j&&j!==last){last=j;try{S=Object.assign(D0(),JSON.parse(j))}catch(e){return}const a=document.activeElement;if(!a||!/INPUT|SELECT/.test(a.tagName))draw()}}
+else if(!last){save()}},()=>{$("sy").textContent="Sync error"})}catch(e){}})();
+</script></body></html>
