@@ -27,7 +27,7 @@ tr.t td{font-weight:700}
 <header><h1>G Vyaapar</h1><small>GST · Bookkeeping · TDS · Income Tax</small> <small id="sy" style="float:right">Local only</small></header>
 <nav id="nav"></nav><main id="m"></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script>window.CFG={url:"https://fgzhfrtpujeujcralfor.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZnemhmcnRwdWpldWpjcmFsZm9yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2NDY5NDksImV4cCI6MjExMzIyMjk0OX0.GLpmRJHeAU66WyT7WXoFheZBnUKIx149GLQ5qPU-Fn4"}</script>
+<script src="config.js"></script>
 <script>
 const TABS=["Dashboard","Sales/Purchase","GST Return","Books","TDS","Income Tax","Company & Parties","Bank","Recycle Bin"];
 const KEY="ofa_v1";const D0=()=>({inv:[],bk:[],tds:[],pt:[],bank:[],pay:[],trash:[],stk:{},co:{},it:{dep:0,adv:0,rate:25}});let S=D0(),tab=0,gm=new Date().toISOString().slice(0,7);
@@ -253,7 +253,7 @@ async function doLogin(){const r=await sb.auth.signInWithPassword({email:v('le')
 async function signOut(){await sb.auth.signOut();CID=null;ref=null;S=D0();loginUI()}
 async function boot(){document.querySelector('header').insertAdjacentHTML('beforeend',"<button class='s' style='float:right;margin-left:8px' onclick='signOut()'>Sign out</button>");const r=await sb.auth.getSession();if(r.data.session)await start(r.data.session.user);else loginUI()}
 async function start(u){MYID=u.id;const h=await sb.from('hosts').select('user_id').eq('user_id',u.id);HOST=!!(h.data&&h.data.length);await listCos();
-if(!CL.length&&!HOST){loginUI('No company is linked to this login. Please contact your accountant.');return}
+if(!CL.length&&!HOST){loginUI('Signed in as '+u.email+'. '+(h.error?'Database error: '+h.error.message:'This login is not the host and no company is linked to it. Please contact your accountant.'));return}
 const d=$('lg');if(d)d.remove();if(CL.length)await openCo(CL[0].id);else{CID=null;S=D0();draw()}if(!pollT)pollT=setInterval(poll,20000)}
 async function listCos(){const q=await sb.from('companies').select('id,name').order('name');CL=q.data||[]}
 async function openCo(id){const r=await sb.from('books').select('data,version').eq('company_id',id).single();if(r.error){setSy('Load error: '+r.error.message);return}CID=id;ver=r.data.version;S=Object.assign(D0(),r.data.data||{});last=JSON.stringify(S);ref=true;setSy('\u25cf '+((CL.find(c=>c.id==id)||{}).name||'Connected'));draw()}
