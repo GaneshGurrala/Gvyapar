@@ -26,18 +26,20 @@ tr.t td{font-weight:700}
 </style></head><body>
 <header><h1>G Vyaapar</h1><small>GST · Bookkeeping · TDS · Income Tax</small> <small id="sy" style="float:right">Local only</small></header>
 <nav id="nav"></nav><main id="m"></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>window.CFG={url:"PASTE_SUPABASE_PROJECT_URL",key:"PASTE_SUPABASE_ANON_KEY"}</script>
 <script>
 const TABS=["Dashboard","Sales/Purchase","GST Return","Books","TDS","Income Tax","Company & Parties","Bank","Recycle Bin"];
 const KEY="ofa_v1";const D0=()=>({inv:[],bk:[],tds:[],pt:[],bank:[],pay:[],trash:[],stk:{},co:{},it:{dep:0,adv:0,rate:25}});let S=D0(),tab=0,gm=new Date().toISOString().slice(0,7);
-try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
-let ref=null,last="";
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(ref){const j=JSON.stringify(S);if(j!==last){last=j;ref.set({json:j}).catch(()=>{const y=$('sy');if(y)y.textContent='Sync error - data may be too large'})}}}
+
+let ref=null,last="",CID=null,ver=0,saveT=null,pollT=null,MYID=null,CL=[];
+function save(){if(!CID)return;const j=JSON.stringify(S);if(j===last)return;last=j;clearTimeout(saveT);saveT=setTimeout(doSave,500)}
 const f2=n=>(+n||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const $=id=>document.getElementById(id);const v=id=>$(id).value;
 const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
 const mon=d=>d.slice(0,7);
 function nav(){$("nav").innerHTML=TABS.map((t,i)=>`<button class="${i==tab?"on":""}" onclick="tab=${i};render()">${t}</button>`).join("")}
-function draw(){nav();$("m").innerHTML=(tab<6?perBar():'')+[dash,inv,gst,books,tds,it,mast,bank,bin][tab]()}
+function draw(){nav();$("m").innerHTML=(HOST?coBar():'')+(tab<6?perBar():'')+[dash,inv,gst,books,tds,it,mast,bank,bin][tab]()}
 function render(){purge();draw();save()}
 function calc(x){const t=x.qty*x.rate;const tax=t*x.gst/100;return{...x,bad:(x.cat=='B2B'||!!x.gstin)&&!validG(x.gstin),tv:t,cg:x.inter?0:tax/2,sg:x.inter?0:tax/2,ig:x.inter?tax:0,tot:t+tax}}
 const rows=()=>S.inv.map(calc);
@@ -56,7 +58,7 @@ return `<div class="card"><h2>Overview</h2><div class="grid">
 <div class="card"><h2>Monthly sales (taxable)</h2>${mk.map(m=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="width:70px">${m}</span><div class="bar" style="width:${ms[m]/mx*60}%"></div><span>₹${f2(ms[m])}</span></div>`).join("")||"<p class='note'>No sales entered yet.</p>"}</div>
 <div class="card"><button class="s" onclick="sample()">Load sample data</button> <button class="s" onclick="askClear()">Clear all</button><p class="note">Data is saved in this browser only. Use the CSV export buttons for backups.</p></div>`}
 function inv(){const R=rows().filter(x=>inPer(x.date)).sort((a,b)=>b.date.localeCompare(a.date));
-return `${badBanner()}${scanCard()}<div class="card"><h2>${ed?'Edit entry':'New invoice / bill'}</h2><div class="f">
+return `${badBanner()}<div class="card"><h2>${ed?'Edit entry':'New invoice / bill'}</h2><div class="f">
 <div><label>Type</label><select id="ty"><option value="S">Sale</option><option value="P">Purchase</option></select></div>
 <div><label>Date</label><input id="dt" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
 <div><label>Invoice no.</label><input id="no"></div><div><label>Party (from Masters)</label><select id="pt" onchange="pfill(this.value)"><option value="">None / walk-in</option>${S.pt.map((p,i)=>`<option value='${i}'>${E(p.name)}</option>`).join('')}</select></div>
@@ -243,6 +245,25 @@ const p=S.pt.find(x=>(x.gstin||'')==g);if(p){$('pt').value=S.pt.indexOf(p);$('gn
 m.style.color='var(--ac)';m.textContent='Valid GSTIN - '+SC[g.slice(0,2)]+' - PAN '+g.slice(2,12)+(p?' - '+p.name:' - new party: enter the name')}
 function pgfill(){const g=v('pg').trim().toUpperCase(),m=$('pm');m.style.color='var(--wr)';if(g.length<15){m.style.color='var(--mu)';m.textContent=g?'GSTIN '+g.length+'/15':'';return}const e=gErr(g);if(e){m.textContent=e;return}const d=S.pt.find(p=>p.gstin==g);m.style.color='var(--ac)';if(d){m.textContent='Already saved as '+d.name;return}if(!v('ps'))$('ps').value=SC[g.slice(0,2)];m.textContent='Valid GSTIN - '+SC[g.slice(0,2)]+' - PAN '+g.slice(2,12)}
 function badBanner(){const n=rows().filter(x=>x.bad).length;return n?`<div class='card' style='border-color:var(--wr)'><b style='color:var(--wr)'>${n} entr${n>1?'ies have':'y has'} a GSTIN error and ${n>1?'are':'is'} excluded from the GST return.</b> ${HOST?'Use Edit to correct the GSTIN.':'Please inform the host to correct it.'}</div>`:''}
+const sb=supabase.createClient(CFG.url,CFG.key);
+function setSy(t){const y=$('sy');if(y)y.textContent=t}
+function loginUI(msg){let d=$('lg');if(!d){d=document.createElement('div');d.id='lg';d.style.cssText='position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px';document.body.appendChild(d)}
+d.innerHTML=`<div class='card' style='max-width:360px;width:100%;margin:0'><h2>Sign in</h2><label>Email</label><input id='le' type='email' autocomplete='username'><label style='margin-top:8px'>Password</label><input id='lp' type='password' autocomplete='current-password' onkeydown='if(event.key=="Enter")doLogin()'><p style='color:var(--wr);min-height:1.4em'>${E(msg||'')}</p><button class='p' onclick='doLogin()'>Sign in</button></div>`}
+async function doLogin(){const r=await sb.auth.signInWithPassword({email:v('le').trim(),password:v('lp')});if(r.error){loginUI('Wrong email or password');return}await start(r.data.user)}
+async function signOut(){await sb.auth.signOut();CID=null;ref=null;S=D0();loginUI()}
+async function boot(){document.querySelector('header').insertAdjacentHTML('beforeend',"<button class='s' style='float:right;margin-left:8px' onclick='signOut()'>Sign out</button>");const r=await sb.auth.getSession();if(r.data.session)await start(r.data.session.user);else loginUI()}
+async function start(u){MYID=u.id;const h=await sb.from('hosts').select('user_id').eq('user_id',u.id);HOST=!!(h.data&&h.data.length);await listCos();
+if(!CL.length&&!HOST){loginUI('No company is linked to this login. Please contact your accountant.');return}
+const d=$('lg');if(d)d.remove();if(CL.length)await openCo(CL[0].id);else{CID=null;S=D0();draw()}if(!pollT)pollT=setInterval(poll,20000)}
+async function listCos(){const q=await sb.from('companies').select('id,name').order('name');CL=q.data||[]}
+async function openCo(id){const r=await sb.from('books').select('data,version').eq('company_id',id).single();if(r.error){setSy('Load error: '+r.error.message);return}CID=id;ver=r.data.version;S=Object.assign(D0(),r.data.data||{});last=JSON.stringify(S);ref=true;setSy('\u25cf '+((CL.find(c=>c.id==id)||{}).name||'Connected'));draw()}
+async function doSave(){saveT=null;const nv=ver+1,r=await sb.from('books').update({data:JSON.parse(last),version:nv,updated_at:new Date().toISOString()}).eq('company_id',CID).eq('version',ver).select('version');
+if(r.error){setSy('Save error: '+r.error.message);return}if(!r.data.length){setSy('Someone else saved first - reloading');await openCo(CID);return}ver=nv;setSy('\u25cf Saved')}
+async function poll(){if(!CID||saveT)return;const a=document.activeElement;if(a&&/INPUT|SELECT/.test(a.tagName))return;const r=await sb.from('books').select('data,version').eq('company_id',CID).single();if(r.data&&r.data.version>ver){ver=r.data.version;S=Object.assign(D0(),r.data.data||{});last=JSON.stringify(S);draw()}}
+function coBar(){return `<div class='card'><div class='f'><div><label>Company (host view)</label><select onchange='openCo(this.value)'>${CL.map(c=>`<option value='${c.id}' ${c.id==CID?'selected':''}>${E(c.name)}</option>`).join('')}</select></div></div>
+<details style='margin-top:10px'><summary>Add company / client login</summary><div class='f' style='margin-top:8px'><div><label>Company name</label><input id='nc'></div><div><label>Client login email</label><input id='ne' type='email'></div><div><button class='p' onclick='newCo()'>Create company</button></div></div><div class='f' style='margin-top:8px'><div><label>Add another login to the selected company</label><input id='ae' type='email'></div><div><button class='s' onclick='addMem()'>Add login</button></div></div><p id='cm' class='note' style='color:var(--wr)'></p><p class='note'>First create the client email and password in Supabase (Authentication, Users, Add user). Then create the company here.</p></details></div>`}
+async function newCo(){if(!v('nc').trim()||!v('ne').trim()){$('cm').textContent='Enter company name and client email';return}const r=await sb.rpc('create_company',{p_name:v('nc').trim(),p_email:v('ne').trim()});if(r.error){$('cm').textContent=r.error.message;return}await listCos();await openCo(r.data)}
+async function addMem(){if(!CID)return;const r=await sb.rpc('add_member',{p_company:CID,p_email:v('ae').trim()});$('cm').textContent=r.error?r.error.message:'Login added.'}
 function pst(x){const tot=sum(rows().filter(y=>y.no==x.no&&y.type==x.type),'tot'),pd=sum(S.pay.filter(p=>p.no==x.no&&p.type==x.type),'amt');return{tot,pd,bal:tot-pd,pc:tot?Math.round(pd/tot*100):0,st:pd<=0?'Unpaid':pd>=tot-0.01?'Paid':'Partial'}}
 function pc(x){const s=pst(x);return `<td>${f2(s.pd)} (${s.pc}%)</td><td>${s.st}</td>`}
 function payBox(id){const x=S.inv.find(y=>y.id==id);if(!x)return;const o=document.getElementById('pb');if(o)o.remove();const s=pst(x),sale=x.type=='S',L=S.pay.filter(p=>p.no==x.no&&p.type==x.type),d=document.createElement('div');d.id='pb';d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
@@ -291,10 +312,7 @@ d.innerHTML=`<div class='np'><button class='p' onclick='window.print()'>Print</b
 <p><b>Total Invoice Value: ₹ ${T('tot')}</b><br>Amount in words: ${words(sum(R,'tot'))}</p>${C.bank||C.acc?`<p><b>Bank Details</b><br>${E(C.bank)}<br>A/c No: ${E(C.acc)} | IFSC: ${E(C.ifsc)}</p>`:''}<div style='text-align:right;margin-top:50px'>For <b>${E(C.name)}</b><br><br><br>Authorised Signatory</div></div>`;document.body.appendChild(d)}
 function prOld(no){const R=rows().filter(x=>x.type=='S'&&x.no==no);if(!R.length)return;const x0=R[0],C=S.co,P=S.pt.find(p=>p.name==x0.party)||{name:x0.party,gstin:'',addr:'',state:''},T=k=>f2(sum(R,k));
 const d=document.createElement('div');d.id='pv';d.innerHTML=`<div class='np'><button class='p' onclick='window.print()'>Print</button> <button class='s' onclick='this.parentNode.parentNode.remove()'>Close</button></div><div class='inv' style='background:#fff;color:#000;padding:18px;max-width:840px;margin:auto;border:1px solid #000'><h2 style='text-align:center;margin:0'>TAX INVOICE</h2><div style='display:flex;justify-content:space-between;margin-top:8px'><div><b>${E(C.name)||'Your company'}</b><br>${E(C.addr)}<br>GSTIN: ${E(C.gstin)||'-'} &middot; PAN: ${E(C.pan)||'-'}<br>${E(C.ph)}</div><div>Invoice no: <b>${E(no)}</b><br>Date: ${x0.date}</div></div><div style='margin:8px 0;border-top:1px solid #000;padding-top:6px'><b>Bill to:</b> ${E(P.name)}<br>${E(P.addr)} ${E(P.state)}<br>GSTIN: ${E(P.gstin)||'Unregistered (B2C)'}</div><div class='w'><table><tr><th>#</th><th class='l'>Item</th><th>HSN</th><th>Qty</th><th>Rate</th><th>Taxable</th><th>GST%</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total</th></tr>${R.map((x,i)=>`<tr><td>${i+1}</td><td class='l'>${E(x.item)}</td><td>${E(x.hsn)}</td><td>${x.qty}</td><td>${f2(x.rate)}</td><td>${f2(x.tv)}</td><td>${x.gst}</td><td>${f2(x.cg)}</td><td>${f2(x.sg)}</td><td>${f2(x.ig)}</td><td>${f2(x.tot)}</td></tr>`).join('')}<tr class='t'><td></td><td class='l'>Total</td><td></td><td>${sum(R,'qty')}</td><td></td><td>${T('tv')}</td><td></td><td>${T('cg')}</td><td>${T('sg')}</td><td>${T('ig')}</td><td>${T('tot')}</td></tr></table></div><p>Bank: ${E(C.bank)} &middot; A/c ${E(C.acc)} &middot; IFSC ${E(C.ifsc)}</p><p style='text-align:right;margin-top:40px'>For ${E(C.name)}<br><br>Authorised signatory</p></div>`;document.body.appendChild(d)}
-try{claude.use('user').then(u=>{HOST=!!(u&&u.isOwner());draw()}).catch(()=>{})}catch(e){}
+
 render();
-(async()=>{try{const db=await claude.use("db");if(!db)return;const r=db.doc("books/main");
-r.onSnapshot(s=>{ref=r;$("sy").textContent="● Shared sync on";
-if(s.exists){const j=(s.data()||{}).json;if(j&&j!==last){last=j;try{S=Object.assign(D0(),JSON.parse(j))}catch(e){return}const a=document.activeElement;if(!a||!/INPUT|SELECT/.test(a.tagName))draw()}}
-else if(!last){save()}},()=>{$("sy").textContent="Sync error"})}catch(e){}})();
+boot();
 </script></body></html>
