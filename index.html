@@ -58,7 +58,7 @@ return `<div class="card"><h2>Overview</h2><div class="grid">
 <div class="card"><h2>Monthly sales (taxable)</h2>${mk.map(m=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="width:70px">${m}</span><div class="bar" style="width:${ms[m]/mx*60}%"></div><span>₹${f2(ms[m])}</span></div>`).join("")||"<p class='note'>No sales entered yet.</p>"}</div>
 <div class="card"><button class="s" onclick="sample()">Load sample data</button> <button class="s" onclick="askClear()">Clear all</button><p class="note">Data is saved in this browser only. Use the CSV export buttons for backups.</p></div>`}
 function inv(){const R=rows().filter(x=>inPer(x.date)).sort((a,b)=>b.date.localeCompare(a.date));
-return `${badBanner()}<div class="card"><h2>${ed?'Edit entry':'New invoice / bill'}</h2><div class="f">
+return `${badBanner()}${scanCard()}<div class="card"><h2>${ed?'Edit entry':'New invoice / bill'}</h2><div class="f">
 <div><label>Type</label><select id="ty"><option value="S">Sale</option><option value="P">Purchase</option></select></div>
 <div><label>Date</label><input id="dt" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
 <div><label>Invoice no.</label><input id="no"></div><div><label>Party (from Masters)</label><select id="pt" onchange="pfill(this.value)"><option value="">None / walk-in</option>${S.pt.map((p,i)=>`<option value='${i}'>${E(p.name)}</option>`).join('')}</select></div>
@@ -187,23 +187,21 @@ const a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encode
 let scan=null,scanMsg='',scanT='P';
 function scanCard(){return `<div class='card'><h2>Upload invoice (auto entry)</h2><div class='f'><div><label>Invoice type</label><select id='st'><option value='P' ${scanT=='P'?'selected':''}>Purchase bill</option><option value='S' ${scanT=='S'?'selected':''}>Sales invoice</option></select></div><div><label>File: image, PDF, Excel, CSV</label><input id='sf' type='file' multiple accept='image/*,.pdf,.csv,.txt,.xlsx,.xls'></div><div><button class='p' onclick='scanBill()'>Read bill</button></div></div><p class='note' id='sm'>${E(scanMsg)}</p>${scan?scanPrev():''}</div>`}
 function loadJS(u){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+function b64(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(f)})}
+async function shrink(f){const u=URL.createObjectURL(f),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});const k=Math.min(1,2000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);return c.toDataURL('image/jpeg',0.85).split(',')[1]}
 async function scanBill(){const fs=[...($('sf').files||[])];if(!fs.length){$('sm').textContent='Choose a file first';return}
-scanT=v('st');let sm,lim;try{sm=await claude.use('sample');lim=sm&&await sm.limits()}catch(e){}
-if(!sm||!lim||!lim.images){$('sm').textContent='Invoice reading is not available in this view.';return}
-$('sm').textContent='Preparing file...';const imgs=[];let txt='';
+scanT=v('st');$('sm').textContent='Preparing file...';const imgs=[];let pdf=null,txt='';
 try{for(const f of fs){const n=f.name.toLowerCase();
-if(n.endsWith('.pdf')||f.type=='application/pdf'){if(!window.pdfjsLib){await loadJS('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
-const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let i=1;i<=Math.min(pdf.numPages,lim.images.maxCount);i++){const pg=await pdf.getPage(i),vp=pg.getViewport({scale:1.6}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;imgs.push(await new Promise(r=>c.toBlob(r,'image/jpeg',0.85)))}}
+if(n.endsWith('.pdf')||f.type=='application/pdf'){if(f.size>12e6){$('sm').textContent='PDF is too large (max 12 MB).';return}pdf=await b64(f)}
 else if(/\.(xlsx|xls)$/.test(n)){if(!window.XLSX)await loadJS('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const wb=XLSX.read(await f.arrayBuffer());wb.SheetNames.forEach(s=>{txt+='\n'+XLSX.utils.sheet_to_csv(wb.Sheets[s])})}
 else if(/\.(csv|txt|json)$/.test(n)){txt+='\n'+await f.text()}
-else if(f.type.startsWith('image/'))imgs.push(f);
-else{$('sm').textContent='File type not supported: '+f.name+'. Use image, PDF, Excel, CSV or text.';return}}}
-catch(e){$('sm').textContent='Could not open the file. Try another format.';return}
-imgs.splice(lim.images.maxCount);txt=txt.slice(0,20000);$('sm').textContent='Reading invoice...';
-const kind=scanT=='S'?'sales invoice issued by our company (the party is the customer/buyer)':'purchase bill received by our company (the party is the supplier/seller)';
-try{const r=await sm.json('You are reading an Indian GST '+kind+'. The document is attached as images and/or as text below. Return a JSON object with keys: supplier (the party name), gstin (the party GSTIN), address, state (the party state), invoice_no, date (YYYY-MM-DD), igst (true only if IGST is charged, else false), items (array of objects with keys description, hsn, qty, rate, gst_percent). rate is the unit price before tax. gst_percent is the total GST percent on that item (CGST+SGST combined, or the IGST rate). Use empty string or 0 when something is not readable; never guess.'+(txt?'\n\nDocument text:\n'+txt:''),imgs.length?{images:imgs}:{});
-if(!r||!Array.isArray(r.items)||!r.items.length){$('sm').textContent='Could not find items in this document. Try a clearer copy.';return}
-scan=r;scanMsg='';render()}catch(e){$('sm').textContent=e&&e.code=='not_granted'?'Permission was declined.':'Could not read the document. Try a clearer copy.'}}
+else if(f.type.startsWith('image/'))imgs.push(await shrink(f));
+else{$('sm').textContent='File type not supported: '+f.name+'. Use image, PDF, Excel, CSV or text.';return}}}catch(e){$('sm').textContent='Could not open the file. Try another format.';return}
+$('sm').textContent='Reading invoice...';
+const r=await sb.functions.invoke('scan-invoice',{body:{type:scanT,images:imgs.slice(0,5),pdf,text:txt.slice(0,20000)}});
+if(r.error||!r.data||r.data.error){let em='';try{em=(await r.error.context.json()).error}catch(e){}$('sm').textContent='Could not read the invoice: '+(em||(r.data&&r.data.error)||(r.error&&r.error.message)||'try a clearer copy');return}
+const d=r.data;if(!Array.isArray(d.items)||!d.items.length){$('sm').textContent='No items found in this document. Try a clearer copy.';return}
+scan=d;scanMsg='';render()}
 async function scanOld(){const f=$('sf').files[0];if(!f){$('sm').textContent='Choose a bill image first';return}
 let sm;try{sm=await claude.use('sample');const lim=sm&&await sm.limits();if(!sm||!lim||!lim.images){$('sm').textContent='Bill reading is not available in this view.';return}}catch(e){$('sm').textContent='Bill reading is not available in this view.';return}
 $('sm').textContent='Reading bill...';
